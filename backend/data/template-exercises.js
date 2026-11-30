@@ -17,6 +17,9 @@ const templateExercises = {
     { exerciseName: "seated cable row",     orderIndex: 4, targetSets: 3, targetReps: 12, restSeconds: 90 },
     { exerciseName: "barbell curl",         orderIndex: 5, targetSets: 3, targetReps: 12, restSeconds: 60 },
     { exerciseName: "dumbbell curl",        orderIndex: 6, targetSets: 3, targetReps: 12, restSeconds: 60 },
+    { exerciseName: "machine reverse fly",  orderIndex: 7, targetSets: 3, targetReps: 15, restSeconds: 60 },
+    { exerciseName: "dumbbell pullover",    orderIndex: 8, targetSets: 3, targetReps: 12, restSeconds: 60 },
+    { exerciseName: "cable pullover",       orderIndex: 9, targetSets: 3, targetReps: 12, restSeconds: 60 },
   ],
   "legs": [
     { exerciseName: "squats",               orderIndex: 0, targetSets: 4, targetReps: 8,  targetWeight: 155, restSeconds: 180 },
@@ -119,6 +122,21 @@ const templateExercises = {
     { exerciseName: "jump squats",          orderIndex: 3, targetSets: 4, targetReps: 15, restSeconds: 20 },
     { exerciseName: "push ups",             orderIndex: 4, targetSets: 4, targetReps: 10, restSeconds: 20 },
     { exerciseName: "plank",                orderIndex: 5, targetSets: 4, targetDurationSeconds: 30, restSeconds: 15 },
+  ],
+  "Legs and Shoulders": [
+    { exerciseName: "squats", orderIndex: 0 },
+    { exerciseName: "lunges", orderIndex: 1 },
+    { exerciseName: "hip thrusts", orderIndex: 2 },
+    { exerciseName: "leg press", orderIndex: 3 },
+    { exerciseName: "leg curl", orderIndex: 4 },
+    { exerciseName: "leg extension", orderIndex: 5 },
+    { exerciseName: "calf raises", orderIndex: 6 },
+    { exerciseName: "overhead press", orderIndex: 7 },
+    { exerciseName: "lateral raises", orderIndex: 8 },
+    { exerciseName: "front raises", orderIndex: 9 }
+  ],
+  "Test": [
+    { exerciseName: "russian twists", orderIndex: 0 }
   ],
 };
 

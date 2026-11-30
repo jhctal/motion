@@ -10,6 +10,8 @@ export const useWorkoutSessions = (params?: {
   page?: number;
   startDate?: string;
   endDate?: string;
+  populate?: "true" | "false";
+  count?: "true" | "false";
 }) => {
   return useQuery({
     queryKey: ["workout-sessions", params],
@@ -39,7 +41,7 @@ export const useCreateWorkoutSession = () => {
   return useMutation({
     mutationFn: async (data: {
       name: string;
-      basedOnWorkout?: string;
+      workoutTemplate?: string;
       exercises?: unknown[];
     }) => {
       const response = await axios.post("/api/workout-sessions", data);
@@ -77,16 +79,20 @@ export const useCompleteWorkoutSession = () => {
       rating,
       feeling,
       notes,
+      completedAt,
     }: {
       id: string;
       rating?: number;
       feeling?: string;
       notes?: string;
+      // ISO time the workout ended; defaults to now on the server
+      completedAt?: string;
     }) => {
       const response = await axios.put(`/api/workout-sessions/${id}/complete`, {
         rating,
         feeling,
         notes,
+        completedAt,
       });
       return response.data as WorkoutSession;
     },
@@ -114,7 +120,85 @@ export const useUpdateExerciseSet = () => {
     }) => {
       const response = await axios.put(
         `/api/workout-sessions/${sessionId}/exercises/${exerciseIndex}/sets`,
-        { setData }
+        { setData },
+      );
+      return response.data as WorkoutSession;
+    },
+    onSuccess: (_, { sessionId }) => {
+      queryClient.invalidateQueries({
+        queryKey: ["workout-session", sessionId],
+      });
+    },
+  });
+};
+
+// Delete a set from an exercise in a workout session
+export const useDeleteExerciseSet = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      exerciseIndex,
+      setNumber,
+    }: {
+      sessionId: string;
+      exerciseIndex: number;
+      setNumber: number;
+    }) => {
+      const response = await axios.delete(
+        `/api/workout-sessions/${sessionId}/exercises/${exerciseIndex}/sets/${setNumber}`,
+      );
+      return response.data as WorkoutSession;
+    },
+    onSuccess: (_, { sessionId }) => {
+      queryClient.invalidateQueries({
+        queryKey: ["workout-session", sessionId],
+      });
+    },
+  });
+};
+
+// Add exercise to workout session
+export const useAddExerciseToSession = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      exerciseId,
+    }: {
+      sessionId: string;
+      exerciseId: string;
+    }) => {
+      const response = await axios.post(
+        `/api/workout-sessions/${sessionId}/exercises`,
+        { exerciseId },
+      );
+      return response.data as WorkoutSession;
+    },
+    onSuccess: (_, { sessionId }) => {
+      queryClient.invalidateQueries({
+        queryKey: ["workout-session", sessionId],
+      });
+    },
+  });
+};
+
+// Remove exercise from workout session
+export const useRemoveExerciseFromSession = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      sessionId,
+      exerciseIndex,
+    }: {
+      sessionId: string;
+      exerciseIndex: number;
+    }) => {
+      const response = await axios.delete(
+        `/api/workout-sessions/${sessionId}/exercises/${exerciseIndex}`,
       );
       return response.data as WorkoutSession;
     },

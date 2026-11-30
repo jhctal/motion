@@ -1,6 +1,14 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import PageWrapper from "../ui/page-wrapper/page-wrapper";
+import PageWrapper from "#ui/page-wrapper/page-wrapper";
+import { LastWorkoutWidget } from "#ui/widgets/last-workout-widget";
+import { WorkoutStreakWidget } from "#ui/widgets/workout-streak-widget";
+import { WorkoutFrequencyWidget } from "#ui/widgets/workout-frequency-widget";
+import { WeightTrendWidget } from "#ui/widgets/weight-trend-widget";
+import { TotalLiftedWidget } from "#ui/widgets/total-lifted-widget";
+import { TotalWorkoutsWidget } from "#ui/widgets/total-workouts-widget";
+import { LiftArtWidget } from "#ui/widgets/lift-art-widget";
+import { ScaleArtWidget } from "#ui/widgets/scale-art-widget";
 
 export const Route = createFileRoute("/")({
   beforeLoad: async ({ location }) => {
@@ -10,9 +18,6 @@ export const Route = createFileRoute("/")({
       throw redirect({
         to: "/auth",
         search: {
-          // Use the current location to power a redirect after login
-          // (Do not use `router.state.resolvedLocation` as it can
-          // potentially lag behind the actual current location)
           redirect: location.href,
         },
       });
@@ -24,22 +29,27 @@ export const Route = createFileRoute("/")({
 function Homepage() {
   return (
     <PageWrapper pageName="Dashboard">
-      <h3>Welcome Home!</h3>
-      <div className="grid grid-cols-6 grid-rows-6 gap-[5px] w-full h-full p-4">
-        <div className="bg-blue-500 col-start-1 col-end-3 row-start-1 row-end-5">
-          1
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 py-4">
+        {/* Headline numbers */}
+        <TotalWorkoutsWidget />
+        <TotalLiftedWidget />
+        <div className="md:col-span-2 lg:col-span-1">
+          <WorkoutStreakWidget />
         </div>
-        <div className="bg-green-500 col-start-3 col-end-7 row-start-1 row-end-3">
-          2
+
+        <LastWorkoutWidget />
+        <WorkoutFrequencyWidget />
+        {/* decorative, so it gives way on phones; full width on tablets */}
+        <div className="hidden md:block md:col-span-2 lg:col-span-1">
+          <LiftArtWidget />
         </div>
-        <div className="bg-red-500 col-start-1 col-end-5 row-start-5 row-end-7">
-          3
+
+        {/* decorative; only on desktop, where weight takes the other two */}
+        <div className="hidden lg:block">
+          <ScaleArtWidget />
         </div>
-        <div className="bg-yellow-500 col-start-5 col-end-7 row-start-3 row-end-7">
-          4
-        </div>
-        <div className="bg-purple-500 col-start-3 col-end-5 row-start-3 row-end-5">
-          5
+        <div className="md:col-span-2">
+          <WeightTrendWidget />
         </div>
       </div>
     </PageWrapper>
