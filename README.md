@@ -4,7 +4,8 @@ A full-stack gym tracking application built with React, Node.js, Express, and Mo
 
 ## Prerequisites
 
-- Node.js v23.1.0
+- Node.js v26 (see `.tool-versions`)
+- pnpm v12 (`npm i -g pnpm` or via mise/asdf)
 - MongoDB instance (local or Atlas)
 
 ## Setup
@@ -18,35 +19,33 @@ A full-stack gym tracking application built with React, Node.js, Express, and Mo
 
 ## Install Dependencies
 
-```bash
-# Install root dependencies (backend + concurrently)
-npm install
+This is a pnpm workspace (root = backend, `frontend/` = workspace package), so one install covers both:
 
-# Install frontend dependencies
-npm install --prefix frontend
+```bash
+pnpm install
 ```
 
 ## Database
 
 ```bash
 # Seed the database with sample data
-npm run data:import
+pnpm data:import
 
 # Clear the database
-npm run data:destroy
+pnpm data:destroy
 ```
 
 ## Running the App
 
 ```bash
 # Run both frontend and backend concurrently (development)
-npm run develop
+pnpm develop
 
 # Run backend only
-npm run server
+pnpm server
 
 # Run frontend only
-npm run client
+pnpm client
 ```
 
 The backend runs on `http://localhost:8000` and the frontend on `http://localhost:5173` by default.
