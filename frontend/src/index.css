@@ -530,13 +530,17 @@ html {
   }
 }
 
+/* sway side to side while turning; a flake looks the same every 60deg, so
+   ending at 60deg loops without a jump */
 @keyframes art-sway {
-  0%,
-  100% {
-    transform: translateX(-5px);
+  0% {
+    transform: translateX(-5px) rotate(0deg);
   }
   50% {
-    transform: translateX(5px);
+    transform: translateX(5px) rotate(30deg);
+  }
+  100% {
+    transform: translateX(-5px) rotate(60deg);
   }
 }
 
