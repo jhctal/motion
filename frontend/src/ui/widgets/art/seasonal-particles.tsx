@@ -1,10 +1,12 @@
 import cn from "../../../utils/cn";
 import type { Season } from "./daily";
+import { SpringBranches } from "./spring-branches";
 
-// Particles drifting behind a card's drawing, one set per season: snow in
-// winter, blossom in spring, fireflies in summer, leaves in autumn. Drawn in
-// a 240-wide viewBox; they fall or rise past its edges and the card clips
-// them. Animations are in index.css (.art-*).
+// The season behind a card's drawing: snow falling in winter, fireflies
+// rising in summer, leaves falling in autumn, and in spring leafy branches
+// that stay put (see spring-branches.tsx). Particles are drawn in a 240-wide
+// viewBox; they fall or rise past its edges and the card clips them.
+// Animations are in index.css (.art-*).
 
 // "onOrange" for the solid orange card, "onLight" for the pale one
 export type ParticleTone = "onOrange" | "onLight";
@@ -29,7 +31,9 @@ const LAYOUT: Particle[] = [
   { x: 228, delay: -8, duration: 12.5, size: 0.9, colour: 1 },
 ];
 
-const COLOURS: Record<Season, Record<ParticleTone, string[]>> = {
+type ParticleSeason = Exclude<Season, "spring">;
+
+const COLOURS: Record<ParticleSeason, Record<ParticleTone, string[]>> = {
   // stroke, not fill: flakes are drawn as lines. Write each class out in
   // full; Tailwind only generates classes it can find in the source.
   winter: {
@@ -40,17 +44,19 @@ const COLOURS: Record<Season, Record<ParticleTone, string[]>> = {
       "stroke-sky-100 dark:stroke-sky-200/60",
     ],
   },
-  spring: {
-    onOrange: ["fill-rose-100", "fill-white/90", "fill-pink-200"],
-    onLight: ["fill-pink-300", "fill-rose-200", "fill-pink-200"],
-  },
   summer: {
     onOrange: ["fill-amber-100", "fill-yellow-100", "fill-white"],
     onLight: ["fill-amber-400", "fill-yellow-400", "fill-orange-300"],
   },
+  // orange and brown; on the orange card the oranges go pale and the
+  // browns go deep so both stand out from the background
   autumn: {
-    onOrange: ["fill-amber-200", "fill-yellow-100", "fill-orange-200"],
-    onLight: ["fill-orange-500", "fill-amber-500", "fill-red-400"],
+    onOrange: ["fill-orange-200", "fill-amber-900/70", "fill-orange-800/80"],
+    onLight: [
+      "fill-orange-500 dark:fill-orange-400/80",
+      "fill-amber-800 dark:fill-amber-700/80",
+      "fill-orange-700 dark:fill-orange-600/80",
+    ],
   },
 };
 
@@ -69,14 +75,12 @@ const FLAKE = Array.from({ length: 6 }, (_, i) => {
 }).join("");
 // Leaf with a pointed tip, centred on the origin
 const LEAF = "M0 -8C5 -6 6.5 2 0 8C-6.5 2 -5 -6 0 -8Z";
-// Rounded petal, centred on the origin
-const PETAL = "M0 -5C3.4 -3.4 3.4 3 0 5C-3.4 3 -3.4 -3.4 0 -5Z";
 
 function Shape({
   season,
   className,
 }: {
-  season: Season;
+  season: ParticleSeason;
   className: string;
 }) {
   switch (season) {
@@ -91,8 +95,6 @@ function Shape({
           className={className}
         />
       );
-    case "spring":
-      return <path d={PETAL} className={className} />;
     case "summer":
       return (
         <>
@@ -111,9 +113,8 @@ function Shape({
 }
 
 // Which way the particles travel and how they move on the way
-const MOTION: Record<Season, { travel: string; spin: string }> = {
+const MOTION: Record<ParticleSeason, { travel: string; spin: string }> = {
   winter: { travel: "art-fall", spin: "art-sway" },
-  spring: { travel: "art-drift", spin: "art-tumble" },
   summer: { travel: "art-rise", spin: "art-glow" },
   autumn: { travel: "art-fall", spin: "art-flutter" },
 };
@@ -125,6 +126,8 @@ export function SeasonalParticles({
   season: Season;
   tone: ParticleTone;
 }) {
+  if (season === "spring") return <SpringBranches tone={tone} />;
+
   const colours = COLOURS[season][tone];
   const { travel, spin } = MOTION[season];
   // fireflies start low and rise; everything else starts above the top

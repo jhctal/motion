@@ -323,11 +323,21 @@ html {
 .bottle-wave,
 .bottle-bubble,
 .art-sway,
-.art-tumble,
 .art-glow,
 .art-flutter {
   transform-box: fill-box;
   transform-origin: center;
+}
+
+/* spring branches sway around where they enter the card (origin set inline,
+   in viewBox units); each leaf rustles from its base */
+.art-branch {
+  transform-box: view-box;
+}
+
+.art-rustle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
 }
 
 /* kettlebell swings from the top of its handle */
@@ -497,21 +507,6 @@ html {
   }
 }
 
-@keyframes art-drift {
-  0% {
-    transform: translate(0, 0);
-    opacity: 0;
-  }
-  10%,
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translate(60px, 200px);
-    opacity: 0;
-  }
-}
-
 @keyframes art-rise {
   0% {
     transform: translate(0, 0);
@@ -554,15 +549,6 @@ html {
   }
 }
 
-@keyframes art-tumble {
-  from {
-    transform: rotate(0deg) translateX(3px);
-  }
-  to {
-    transform: rotate(360deg) translateX(3px);
-  }
-}
-
 @keyframes art-glow {
   0%,
   100% {
@@ -579,10 +565,6 @@ html {
   animation: art-fall 10s linear infinite;
 }
 
-.art-drift {
-  animation: art-drift 10s linear infinite;
-}
-
 .art-rise {
   animation: art-rise 10s ease-in-out infinite;
 }
@@ -595,12 +577,36 @@ html {
   animation: art-flutter 2.6s ease-in-out infinite;
 }
 
-.art-tumble {
-  animation: art-tumble 4s linear infinite;
-}
-
 .art-glow {
   animation: art-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes art-branch-sway {
+  0%,
+  100% {
+    transform: rotate(-1.5deg);
+  }
+  50% {
+    transform: rotate(1.5deg);
+  }
+}
+
+@keyframes art-rustle {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+.art-branch {
+  animation: art-branch-sway 6s ease-in-out infinite;
+}
+
+.art-rustle {
+  animation: art-rustle 2.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -627,7 +633,9 @@ html {
   .tape-extend,
   .tape-spin,
   .bottle-wave,
-  .bottle-bubble {
+  .bottle-bubble,
+  .art-branch,
+  .art-rustle {
     animation: none;
   }
 
