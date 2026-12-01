@@ -71,7 +71,9 @@ const Modal = ({
       {open && (
         <div
           className={cn(
-            "w-full max-w-sm flex flex-col gap-4 p-6 rounded-xl border border-gray-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900",
+            // text colour set here: portalled to <body>, it's outside the
+            // root layout that sets the app's text colour
+            "w-full max-w-sm flex flex-col gap-4 p-6 rounded-xl border border-gray-200 bg-white text-gray-900 shadow-xl dark:border-zinc-800 dark:bg-zinc-900 dark:text-white",
             // fade and scale in on open; nothing to undo on close
             "transition-[opacity,scale] duration-200 ease-out starting:opacity-0 starting:scale-95 motion-reduce:transition-none",
             className,
