@@ -11,6 +11,7 @@
     "client": "pnpm --filter frontend dev",
     "develop": "concurrently \"pnpm server\" \"pnpm client\"",
     "data:import": "node backend/seeder.js --reset",
+    "data:sync": "node backend/seeder.js --sync",
     "data:destroy": "node backend/seeder.js --destroy"
   },
   "author": "Latch Jack",

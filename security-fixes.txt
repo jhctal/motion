@@ -1,0 +1,150 @@
+MOTION — SECURITY FIXES & IMPROVEMENTS
+Audit date: 2026-11-30 (OWASP Top 10 2025 categories in brackets)
+One item = one ticket/branch. Ordered by priority.
+
+========================================================================
+HIGH PRIORITY
+========================================================================
+
+1. NoSQL injection in login/register  [A05 Injection]
+   Where: backend/controllers/user-controller.js (authUser, registerUser)
+          backend/server.js or backend/config/db.js (global setting)
+   Issue: req.body.email goes straight into User.findOne({ email }).
+          {"email":{"$ne":""},"password":"..."} lets an attacker spray a
+          password across accounts without knowing emails; a regex email
+          plus bcrypt timing leaks which emails exist.
+          Query-string filters (?status[$ne]=x etc.) are also unsanitised
+          in sessions/goals/measurements/personal-records routes (scoped to
+          own data, so low impact).
+   Fix:   - mongoose.set("sanitizeFilter", true) before connecting
+          - Reject non-string email/password in authUser + registerUser
+          - Do this together with #4 (mongoose upgrade), older versions
+            have sanitizeFilter bypasses
+
+2. Stack traces leak in production  [A02 Misconfiguration / A10]
+   Where: backend/middleware/error-middleware.js:18
+   Issue: import.meta.NODE_ENV is always undefined, so err.stack is sent
+          to clients in every environment. err.message is also returned
+          raw, leaking Mongo duplicate-key values etc.
+   Fix:   - Use process.env.NODE_ENV
+          - In production, return a generic message for 500s and for
+            Mongo errors (E11000 -> "Username or email already taken")
+
+3. No rate limiting / weak server-side password rules  [A07 Auth Failures]
+   Where: backend/routes/user-routes.js, backend/controllers/user-controller.js
+   Issue: /api/users/auth and POST /api/users can be hammered freely.
+          8-char minimum is only enforced in the frontend; API accepts any
+          password (including empty) on register and profile update.
+   Fix:   - Add express-rate-limit to auth + register routes
+          - Validate password length (8+, max 72 bytes for bcrypt) and
+            required fields server-side on register and profile update
+
+4. Upgrade vulnerable dependencies  [A03 Supply Chain]
+   Where: package.json, frontend/package.json, pnpm-lock.yaml
+   Issue: pnpm audit --prod: 59 issues (4 critical, 25 high).
+          Relevant: mongoose (sanitizeFilter bypasses), express deps
+          (path-to-regexp ReDoS, body-parser DoS, proxy-addr).
+          Also axios, @tanstack/react-router (seroval), zod.
+   Fix:   - Bump express, mongoose, axios, @tanstack/react-router, zod
+          - Re-run pnpm audit --prod until clean or only accepted risks
+          - Consider adding pnpm audit to CI
+
+5. Password pre-save hook re-hashes the hash  [Bug / A07]
+   Where: backend/models/user-model.js:93
+   Issue: `if (!this.isModified("password")) { next(); }` has no return, so
+          the hook carries on and hashes the existing hash on every save
+          (e.g. preferences update). Race-dependent; can lock users out.
+   Fix:   return next();  (or use an async hook without next and `return`)
+          Add a test: save user twice, then matchPassword still works.
+
+========================================================================
+MEDIUM PRIORITY
+========================================================================
+
+6. Sessions can't be revoked  [A07 Auth Failures]
+   Where: backend/utils/generate-token.js, backend/middleware/auth-middleware.js,
+          backend/models/user-model.js
+   Issue: JWT lasts 30 days. Logout only clears the cookie; changing
+          password does not invalidate existing tokens.
+   Fix:   - Add tokenVersion to User, include in JWT, check in protect
+          - Increment on password change (and offer "log out everywhere")
+          - Consider shorter expiry (e.g. 7d)
+          - Pass algorithms: ["HS256"] to jwt.verify explicitly
+
+7. Approved workouts can still be edited by the owner  [A01 Access Control]
+   Where: backend/controllers/workout-controller.js:77 (addExerciseToWorkout)
+   Issue: Owner can add exercises after admin approval, changing reviewed
+          public content. Seeded workouts with no user crash with a 500 on
+          workout.user.toString().
+   Fix:   - Block edits when isApproved (or reset isApproved to false)
+          - Null-check workout.user before comparing
+
+8. Unapproved exercises/workouts readable by anyone  [A01 Access Control]
+   Where: backend/controllers/exercise-controller.js:107 (getExerciseById)
+          backend/controllers/workout-controller.js:31 (getWorkoutById)
+   Issue: Public routes return pending submissions by ID, incl. user id.
+   Fix:   Only return if system/approved, or requester is owner/admin
+          (needs optional-auth middleware since routes are public).
+
+9. Add security headers  [A02 Misconfiguration]
+   Where: backend/server.js
+   Issue: No CSP, HSTS, X-Frame-Options, etc. X-Powered-By enabled.
+   Fix:   - Add helmet (configure CSP for Vite build output)
+          - app.disable("x-powered-by")
+
+10. Unbounded / unvalidated query params  [A06 Insecure Design]
+    Where: workout-session-controller.js:279 (getUserWorkoutSessions)
+           body-measurement-routes.js, nutrition-log-routes.js,
+           sleep-log-routes.js, personal-record-routes.js (limit params)
+    Issue: ?limit=0 returns everything; negative page -> 500; NaN limits.
+    Fix:   Shared helper: parse int, clamp limit (1..100), page >= 1.
+
+11. Allow-list set fields in updateExerciseSet  [A06 / mass assignment]
+    Where: backend/controllers/workout-session-controller.js:142
+    Issue: req.body.setData passed straight to Object.assign / push.
+           Schema limits damage, but inconsistent with pickFields elsewhere.
+    Fix:   pickFields(setData, [setNumber, reps, weight, durationInSeconds,
+           distance, rpe, restTime, completed, notes]); validate setNumber.
+           Same idea for createWorkoutSession `exercises` and goal
+           milestones push(req.body).
+
+12. Validate referenced IDs belong to visible resources  [A01 Access Control]
+    Where: createWorkoutSession (workoutTemplate), addExerciseToSession
+           (exerciseId), addExerciseToWorkout (exerciseId), goals (exercise)
+    Issue: Can reference another user's unapproved exercise/template; its
+           name is then revealed via populate.
+    Fix:   Check the referenced doc exists and is system/approved/own.
+
+========================================================================
+LOW PRIORITY
+========================================================================
+
+13. User enumeration + double response on register  [A07]
+    Where: backend/controllers/user-controller.js:47
+    Issue: "User already exists" reveals registered emails. Code calls
+           res.json() AND throws -> "headers already sent" error.
+    Fix:   Remove the res.json() line; consider a generic message.
+           Also make login run bcrypt even when user not found (constant
+           time) to close the timing leak from #1.
+
+14. Security logging  [A09 Logging & Alerting]
+    Issue: No record of failed logins, admin approvals/deletions, imports.
+    Fix:   Add structured logging (e.g. pino) for auth events and admin
+           actions; never log passwords/tokens.
+
+15. Input validation on profile + content creation  [A06]
+    Where: updateUserProfile, createExercise, createWorkout, registerUser
+    Issue: No length/format checks (email format, name lengths, numbers).
+    Fix:   Add a validation layer (zod / express-validator) per route.
+
+16. Admin returns 401 instead of 403  [Correctness]
+    Where: backend/middleware/auth-middleware.js (admin)
+    Fix:   res.status(403) for authenticated non-admins.
+
+17. Logout cookie options  [Hygiene]
+    Where: backend/controllers/user-controller.js (logoutUser)
+    Fix:   Clear with the same secure/sameSite options used when setting.
+
+18. Clean up stray files  [Hygiene]
+    Where: frontend/src/routes/my-logs/bk.bk
+    Fix:   Delete if unused.
