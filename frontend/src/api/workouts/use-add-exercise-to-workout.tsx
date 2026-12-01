@@ -19,7 +19,8 @@ export function useAddExerciseToWorkout() {
       const response = await axios.post(`/api/workouts/${workoutId}/exercises`, body);
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (_, { workoutId }) => {
+      queryClient.invalidateQueries({ queryKey: ["find-workout", workoutId] });
       queryClient.invalidateQueries({ queryKey: ["list-all-workouts"] });
     },
   });

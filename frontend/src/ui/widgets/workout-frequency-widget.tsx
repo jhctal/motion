@@ -179,8 +179,9 @@ export function WorkoutFrequencyWidget() {
                             "hover:brightness-95 dark:hover:brightness-125 focus-visible:ring-2 focus-visible:ring-orange-500",
                           ),
                       count > 0 && "cursor-pointer",
+                      // comes last so it wins over the workout-count colours
                       isToday &&
-                        "ring-2 ring-gray-900/70 ring-inset dark:ring-white/70",
+                        "bg-orange-500 text-white dark:bg-orange-500 dark:text-white",
                     ),
                   };
 
