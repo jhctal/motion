@@ -210,7 +210,8 @@ function NewLog() {
     // the date is added when displayed (see formatSessionTitle), so don't store it here
     const name = sessionName.trim() || "Workout";
 
-    // Create the planned sets up front, pre-filled from last time where known
+    // Create the planned sets up front, with reps pre-filled from last time
+    // where known. Weight starts at 0 so it's chosen on the day.
     const sessionExercises = selectedExercises.map((se) => {
       const isCardio = se.category === "cardio";
       const last = history.lastPerformance.get(se.exerciseId)?.sets ?? [];
@@ -223,7 +224,7 @@ function NewLog() {
             return {
               setNumber: i + 1,
               reps: isCardio ? 0 : (prev?.reps ?? 5),
-              weight: isCardio ? 0 : (prev?.weight ?? 0),
+              weight: 0,
               durationInSeconds: isCardio ? prev?.durationInSeconds || 60 : 0,
               completed: false,
             };

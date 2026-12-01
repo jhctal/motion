@@ -7,7 +7,6 @@ const templateExercises = {
     { exerciseName: "dips",                 orderIndex: 3, targetSets: 3, targetReps: 12, restSeconds: 90 },
     { exerciseName: "skull crushers",       orderIndex: 4, targetSets: 3, targetReps: 12, restSeconds: 60 },
     { exerciseName: "tricep pushdown",      orderIndex: 5, targetSets: 3, targetReps: 15, restSeconds: 60 },
-    { exerciseName: "push ups",             orderIndex: 6, targetSets: 3, targetReps: 15, restSeconds: 60 },
   ],
   "back and biceps": [
     { exerciseName: "deadlifts",            orderIndex: 0, targetSets: 4, targetReps: 6,  targetWeight: 185, restSeconds: 180 },
@@ -134,9 +133,6 @@ const templateExercises = {
     { exerciseName: "overhead press", orderIndex: 7 },
     { exerciseName: "lateral raises", orderIndex: 8 },
     { exerciseName: "front raises", orderIndex: 9 }
-  ],
-  "Test": [
-    { exerciseName: "russian twists", orderIndex: 0 }
   ],
 };
 

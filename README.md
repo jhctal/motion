@@ -28,8 +28,11 @@ pnpm install
 ## Database
 
 ```bash
-# Seed the database with sample data
+# Seed the database with sample data (deletes all users, exercises and templates first)
 pnpm data:import
+
+# Update exercises and templates to match backend/data, keeping users and their logs
+pnpm data:sync
 
 # Clear the database
 pnpm data:destroy

@@ -121,26 +121,6 @@ const workouts = [
     isPublic: false,
     isApproved: true,
   },
-  {
-    name: "Test",
-    description: "Test",
-    difficultyLevel: "beginner",
-    estimatedDurationMinutes: 60,
-    isPublic: false,
-    isApproved: true,
-  },
-  {
-    name: "estset",
-    difficultyLevel: "beginner",
-    isPublic: false,
-    isApproved: true,
-  },
-  {
-    name: "asdfdf",
-    difficultyLevel: "beginner",
-    isPublic: false,
-    isApproved: true,
-  },
 ];
 
 export default workouts;

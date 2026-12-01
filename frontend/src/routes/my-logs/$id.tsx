@@ -647,7 +647,13 @@ function SetBadge({
 // and a pair of 25s (50) for heavy compound lifts
 const WEIGHT_STEPS_KG = [0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10, 15, 20, 25, 50];
 
-// Stepper: +/- buttons with a large tap area — no keyboard needed
+const FIELD_LABELS: Record<keyof SetValues, string> = {
+  reps: "Reps",
+  weight: "Weight (kg)",
+  durationInSeconds: "Duration (seconds)",
+};
+
+// Stepper: +/- buttons with a large tap area, or tap the value to type it
 function SetStepper({
   exerciseIndex,
   setIndex,
@@ -692,9 +698,30 @@ function SetStepper({
   // up to 2 decimals so micro-plate weights like 20.25 aren't rounded
   const display = formatNumber(val);
 
+  // What's typed, while the input has focus. Kept as text so half-typed
+  // values like "" or "20." aren't snapped to a number mid-edit
+  const [draft, setDraft] = useState<string | null>(null);
+  // Reps and duration step in whole numbers, so only weight takes decimals
+  const allowDecimals = !Number.isInteger(step);
+  const pattern = allowDecimals ? /^\d*\.?\d{0,2}$/ : /^\d*$/;
+
+  function handleType(text: string) {
+    // accept a comma as the decimal separator too
+    const normalised = text.replace(",", ".");
+    if (!pattern.test(normalised)) return;
+    setDraft(normalised);
+    const n = Number(normalised);
+    if (normalised !== "" && normalised !== "." && Number.isFinite(n)) {
+      setValue(
+        name as unknown as Parameters<typeof setValue>[0],
+        Math.max(min, n),
+      );
+    }
+  }
+
   return (
     <div className="flex-1 flex flex-col gap-1">
-      <div className="flex items-center border rounded-lg h-14 overflow-hidden">
+      <div className="flex items-center border rounded-lg h-16 lg:h-14 overflow-hidden">
         <button
           type="button"
           onClick={dec}
@@ -702,9 +729,26 @@ function SetStepper({
         >
           −
         </button>
-        <span className="flex-1 text-center font-semibold text-base select-none tabular-nums">
-          {display}
-        </span>
+        <input
+          type="text"
+          inputMode={allowDecimals ? "decimal" : "numeric"}
+          aria-label={FIELD_LABELS[field]}
+          value={draft ?? display}
+          onFocus={(e) => {
+            setDraft(String(val));
+            e.target.select();
+          }}
+          onChange={(e) => handleType(e.target.value)}
+          onBlur={() => setDraft(null)}
+          onKeyDown={(e) => {
+            // Enter would otherwise submit the whole session form
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          className="flex-1 min-w-0 w-full h-full text-center font-semibold text-base tabular-nums bg-transparent outline-none focus:bg-orange-500/10"
+        />
         <button
           type="button"
           onClick={inc}
@@ -720,7 +764,7 @@ function SetStepper({
               key={s}
               type="button"
               onClick={() => setActiveStep(s)}
-              className={`py-1 rounded text-xs font-medium h-11 lg:h-6 transition-colors duration-150 active:duration-0 active:bg-orange-500 active:text-white active:border-orange-500 ${
+              className={`py-1 rounded text-xs font-medium h-14 lg:h-6 transition-colors duration-150 active:duration-0 active:bg-orange-500 active:text-white active:border-orange-500 ${
                 activeStep === s
                   ? "bg-orange-500 text-black"
                   : "border border-black text-gray-400 dark:text-gray-300 hover:border-orange-400"

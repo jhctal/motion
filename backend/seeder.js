@@ -1,7 +1,14 @@
 import mongoose from "mongoose";
 import colors from "colors";
 import dotenv from "dotenv";
-dotenv.config({ path: "../.env.development" });
+import path from "path";
+import { fileURLToPath } from "url";
+
+// Same env file as server.js, found from this file so it works from any directory
+const envFile = `.env.${process.env.NODE_ENV || "development"}`;
+dotenv.config({
+  path: path.join(path.dirname(fileURLToPath(import.meta.url)), "..", envFile),
+});
 
 import users from "./data/users.js";
 import exercises from "./data/exercises.js";
@@ -212,6 +219,87 @@ const upsertTemplateExercises = async () => {
   }
 };
 
+// Makes the database's exercises and templates match the data files, leaving
+// users and everything they've logged alone. Records are updated in place
+// (matched by name) rather than recreated, because workout sessions, PRs and
+// goals point at exercise and template ids. Nothing missing from the data
+// files is deleted, and users' own unapproved exercises/templates are never
+// matched, even if they share a name.
+const syncSeedData = async () => {
+  try {
+    // Every template exercise must name a seed exercise, or it would
+    // silently drop out of its template. Check before writing anything.
+    const seedNames = new Set(exercises.map((e) => e.name));
+    const unknown = Object.entries(templateExercises).flatMap(
+      ([workoutName, entries]) =>
+        entries
+          .filter((entry) => !seedNames.has(entry.exerciseName))
+          .map((entry) => `"${entry.exerciseName}" (in "${workoutName}")`)
+    );
+    if (unknown.length) {
+      throw new Error(
+        `Template exercises not in data/exercises.js: ${unknown.join(", ")}`
+      );
+    }
+
+    const admin = await User.findOne({ isAdmin: true });
+    if (!admin) {
+      throw new Error("No admin user to own new templates — run --reset instead");
+    }
+
+    // Exercises: system ones, or user submissions an admin approved
+    const shared = { $or: [{ user: null }, { isApproved: true }] };
+    const exerciseMap = {};
+    let exercisesAdded = 0;
+    for (const exercise of exercises) {
+      const result = await Exercise.findOneAndUpdate(
+        { name: exercise.name, ...shared },
+        { $set: withImages(exercise) },
+        { upsert: true, new: true, includeResultMetadata: true }
+      );
+      if (!result.lastErrorObject?.updatedExisting) exercisesAdded++;
+      exerciseMap[exercise.name] = result.value._id;
+    }
+
+    // Templates, then each one's exercise list is replaced wholesale so
+    // removals and reordering in the data file carry over
+    let templatesAdded = 0;
+    for (const workout of workouts) {
+      const result = await WorkoutTemplate.findOneAndUpdate(
+        { name: workout.name, isApproved: true },
+        { $set: workout, $setOnInsert: { user: admin._id } },
+        { upsert: true, new: true, includeResultMetadata: true }
+      );
+      if (!result.lastErrorObject?.updatedExisting) templatesAdded++;
+      const templateId = result.value._id;
+
+      await TemplateExercise.deleteMany({ workoutTemplate: templateId });
+      await TemplateExercise.insertMany(
+        (templateExercises[workout.name] ?? []).map((entry) => ({
+          workoutTemplate: templateId,
+          exercise: exerciseMap[entry.exerciseName],
+          orderIndex: entry.orderIndex,
+          targetSets: entry.targetSets,
+          targetReps: entry.targetReps,
+          targetWeight: entry.targetWeight,
+          targetDurationSeconds: entry.targetDurationSeconds,
+          restSeconds: entry.restSeconds,
+          notes: entry.notes,
+        }))
+      );
+    }
+
+    console.log(
+      `Synced ${exercises.length} exercises (${exercisesAdded} new) and ${workouts.length} templates (${templatesAdded} new).`
+        .green.inverse
+    );
+    process.exit();
+  } catch (error) {
+    console.error(`${error}`.red.inverse);
+    process.exit(1);
+  }
+};
+
 // Destructive commands need an explicit flag; running with no flag (or an
 // unknown one) only prints usage, so a typo can't wipe the database.
 const commands = {
@@ -220,6 +308,7 @@ const commands = {
   "--exercises-only": [upsertExercises, "insert seed exercises that are missing"],
   "--exercise-images": [updateExerciseImages, "set photos on existing exercises"],
   "--templates-only": [upsertTemplateExercises, "insert missing template exercises"],
+  "--sync": [syncSeedData, "update exercises and templates to match the data files (keeps users and logs)"],
 };
 
 const command = commands[process.argv[2]];

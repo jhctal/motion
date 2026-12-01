@@ -76,7 +76,7 @@ const ConfirmModal = ({
           variant="outline"
           className="flex-1"
           onClick={onClose}
-          autoFocus
+          data-autofocus
         >
           {cancelLabel}
         </Button>

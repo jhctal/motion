@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { CalendarDaysIcon } from "lucide-react";
+import type { WorkoutSession } from "../../api/workout-types";
 import { useWorkoutSessions } from "../../api/workouts/use-workout-sessions";
 import cn from "../../utils/cn";
 import { formatDate } from "../../utils/format-date";
+import { DayWorkoutsModal } from "./day-workouts-modal";
 import { CountUp, Skeleton, WidgetCard } from "./widget-card";
 
 const WEEKDAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -57,24 +59,37 @@ export function WorkoutFrequencyWidget() {
     populate: "false",
     count: "false",
   });
-  const sessions: { startedAt: string }[] = data?.workoutSessions ?? [];
+  const sessions: WorkoutSession[] = data?.workoutSessions ?? [];
   const [hovered, setHovered] = useState<Date | null>(null);
+  // the day whose workouts are open in the modal, and the one picked from it
+  const [openDay, setOpenDay] = useState<Date | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
   const todayKey = toDayKey(now);
 
-  const counts = new Map<string, number>();
+  const byDay = new Map<string, WorkoutSession[]>();
   const weekdayCounts = Array(7).fill(0) as number[];
   let sessionsThisMonth = 0;
   for (const s of sessions) {
     const d = new Date(s.startedAt);
     if (d.getFullYear() !== year || d.getMonth() !== month) continue;
-    counts.set(toDayKey(d), (counts.get(toDayKey(d)) ?? 0) + 1);
+    const key = toDayKey(d);
+    byDay.set(key, [...(byDay.get(key) ?? []), s]);
     weekdayCounts[(d.getDay() + 6) % 7]++;
     sessionsThisMonth++;
   }
+  // earliest first within a day (the API sends newest first)
+  for (const list of byDay.values()) list.reverse();
+  const counts = new Map([...byDay].map(([key, list]) => [key, list.length]));
+
+  // stable, so the modal doesn't re-run its focus handling on every render
+  const closeDay = useCallback(() => {
+    setOpenDay(null);
+    setSelectedId(null);
+  }, []);
 
   const activeDays = counts.size;
   const busiest = Math.max(...weekdayCounts);
@@ -149,27 +164,48 @@ export function WorkoutFrequencyWidget() {
                   const key = toDayKey(date);
                   const isFuture = key > todayKey;
                   const isToday = key === todayKey;
+                  const count = counts.get(key) ?? 0;
+                  const cellProps = {
+                    onMouseEnter: () => !isFuture && setHovered(date),
+                    onMouseLeave: () => setHovered(null),
+                    onFocus: () => setHovered(date),
+                    onBlur: () => setHovered(null),
+                    className: cn(
+                      "aspect-square grid place-items-center rounded-sm text-[11px] font-medium tabular-nums outline-none transition-[filter]",
+                      isFuture
+                        ? "text-gray-300 dark:text-zinc-700"
+                        : cn(
+                            stepFor(count).cell,
+                            "hover:brightness-95 dark:hover:brightness-125 focus-visible:ring-2 focus-visible:ring-orange-500",
+                          ),
+                      count > 0 && "cursor-pointer",
+                      isToday &&
+                        "ring-2 ring-gray-900/70 ring-inset dark:ring-white/70",
+                    ),
+                  };
+
+                  // days with workouts open them in a modal
+                  if (count > 0) {
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        aria-label={describe(date)}
+                        aria-haspopup="dialog"
+                        onClick={() => setOpenDay(date)}
+                        {...cellProps}
+                      >
+                        {date.getDate()}
+                      </button>
+                    );
+                  }
                   return (
                     <div
                       key={i}
                       role="img"
                       tabIndex={isFuture ? -1 : 0}
                       aria-label={isFuture ? undefined : describe(date)}
-                      onMouseEnter={() => !isFuture && setHovered(date)}
-                      onMouseLeave={() => setHovered(null)}
-                      onFocus={() => setHovered(date)}
-                      onBlur={() => setHovered(null)}
-                      className={cn(
-                        "aspect-square grid place-items-center rounded-sm text-[11px] font-medium tabular-nums outline-none transition-[filter]",
-                        isFuture
-                          ? "text-gray-300 dark:text-zinc-700"
-                          : cn(
-                              stepFor(counts.get(key) ?? 0).cell,
-                              "hover:brightness-95 dark:hover:brightness-125 focus-visible:ring-2 focus-visible:ring-orange-500",
-                            ),
-                        isToday &&
-                          "ring-2 ring-gray-900/70 ring-inset dark:ring-white/70",
-                      )}
+                      {...cellProps}
                     >
                       {date.getDate()}
                     </div>
@@ -179,7 +215,7 @@ export function WorkoutFrequencyWidget() {
 
               <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
                 <span aria-live="polite" className="tabular-nums">
-                  {hovered ? describe(hovered) : "Hover a day for details"}
+                  {hovered ? describe(hovered) : "Pick a day to see its workouts"}
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   Less
@@ -197,6 +233,14 @@ export function WorkoutFrequencyWidget() {
           </div>
         </div>
       )}
+
+      <DayWorkoutsModal
+        date={openDay}
+        sessions={openDay ? (byDay.get(toDayKey(openDay)) ?? []) : []}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onClose={closeDay}
+      />
     </WidgetCard>
   );
 }
