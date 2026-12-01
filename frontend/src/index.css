@@ -8,6 +8,13 @@ html {
   touch-action: manipulation;
 }
 
+/* Lock scrolling behind an open modal. Pages scroll inside the root layout's
+   content area rather than the document, so lock that as well as <html>. */
+html:has(dialog[open]),
+html:has(dialog[open]) [data-scroll-root] {
+  overflow: hidden;
+}
+
 /* Count-up numbers in pure CSS. Set --to on the element; registering --num
    as an integer lets the browser interpolate it, and counter() prints it.
    Counters only print whole numbers without separators, so CountUp splits

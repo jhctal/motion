@@ -67,14 +67,15 @@ const createWorkout = asyncHandler(async (req, res) => {
 
 // @desc Add an exercise to a workout template
 // @route POST /api/workouts/:id/exercises
-// @access Private
+// @access Private (owner or admin)
 const addExerciseToWorkout = asyncHandler(async (req, res) => {
   const workout = await Workout.findById(req.params.id);
   if (!workout) {
     res.status(404);
     throw new Error("Workout not found");
   }
-  if (workout.user.toString() !== req.user._id.toString()) {
+  const isOwner = workout.user?.toString() === req.user._id.toString();
+  if (!isOwner && !req.user.isAdmin) {
     res.status(403);
     throw new Error("Not authorized");
   }

@@ -27,7 +27,10 @@ function RootLayout() {
         {/* relative: contains absolutely positioned descendants (e.g.
             sr-only text). Without it they're placed against the page, and
             on a long mobile page they stretch it with blank space. */}
-        <div className="relative h-[calc(100dvh-48px)] bg-white dark:bg-zinc-800 dark:text-white pt-6 pb-16 md:pb-6 px-4 overflow-auto">
+        <div
+          data-scroll-root
+          className="relative h-[calc(100dvh-48px)] bg-white dark:bg-zinc-800 dark:text-white pt-6 pb-16 md:pb-6 px-4 overflow-auto"
+        >
           <Outlet />
         </div>
       </div>
