@@ -46,6 +46,27 @@ export const useCreateNutritionLog = () => {
   });
 };
 
+export const useUpdateNutritionLog = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      ...data
+    }: Omit<Partial<CreateNutritionLog>, "category"> & {
+      id: string;
+      // null clears it; "" isn't a valid category
+      category?: string | null;
+    }) => {
+      const response = await axios.put(`/api/nutrition-logs/${id}`, data);
+      return response.data as NutritionLog;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["nutrition-logs"] });
+    },
+  });
+};
+
 export const useDeleteNutritionLog = () => {
   const queryClient = useQueryClient();
 
