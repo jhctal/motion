@@ -100,7 +100,16 @@ export const useUpdateBodyMeasurement = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<BodyMeasurement> }) => {
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      // null clears timeOfDay; "" isn't one of its allowed values
+      data: Omit<Partial<BodyMeasurement>, "timeOfDay"> & {
+        timeOfDay?: string | null;
+      };
+    }) => {
       const response = await axios.put(`/api/body-measurements/${id}`, data);
       return response.data as BodyMeasurement;
     },

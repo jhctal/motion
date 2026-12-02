@@ -1,6 +1,13 @@
 import "@testing-library/jest-dom";
 import { server } from "./mocks/server";
 
+// jsdom has no ResizeObserver; SegmentedControl only uses it to re-measure
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // jsdom has <dialog> but not its methods; enough for Modal to open and close
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;

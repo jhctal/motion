@@ -1,40 +1,46 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import * as hooks from "../../api/nutrition/use-nutrition-logs";
+import useUserProfile from "../../api/user/use-user-profile";
+import { addDays, localDateKey } from "../../utils/sleep";
 import { RouteComponent } from "./index";
 
 vi.mock("../../api/nutrition/use-nutrition-logs");
+vi.mock("../../api/user/use-user-profile");
 
-const mockLogs = [
+const today = localDateKey(new Date());
+const yesterday = addDays(today, -1);
+
+const mockLogs: hooks.NutritionLog[] = [
   {
     _id: "1",
     user: "u1",
-    date: "2026-06-09T00:00:00.000Z",
+    date: `${today}T00:00:00.000Z`,
     calories: 500,
     protein: 30,
     carbs: 50,
     fat: 20,
-    createdAt: "",
+    createdAt: `${today}T08:00:00.000Z`,
     updatedAt: "",
   },
   {
     _id: "2",
     user: "u1",
-    date: "2026-06-09T00:00:00.000Z",
+    date: `${today}T00:00:00.000Z`,
     calories: 300,
     protein: 20,
     carbs: 30,
     fat: 10,
     label: "Lunch",
     category: "meat",
-    createdAt: "",
+    createdAt: `${today}T13:00:00.000Z`,
     updatedAt: "",
   },
   {
     _id: "3",
     user: "u1",
-    date: "2026-06-08T00:00:00.000Z",
+    date: `${yesterday}T00:00:00.000Z`,
     calories: 700,
     protein: 50,
     carbs: 60,
@@ -45,98 +51,149 @@ const mockLogs = [
 ];
 
 const mockCreate = vi.fn();
+const mockUpdate = vi.fn();
 const mockDelete = vi.fn();
 
-beforeEach(() => {
+const mockLogsHook = (data: hooks.NutritionLog[] | undefined, isLoading = false) =>
   vi.mocked(hooks.useNutritionLogs).mockReturnValue({
-    data: mockLogs,
-    isLoading: false,
+    data,
+    isLoading,
   } as unknown as ReturnType<typeof hooks.useNutritionLogs>);
-  vi.mocked(hooks.useCreateNutritionLog).mockReturnValue({
-    mutate: mockCreate,
-    isPending: false,
-  } as unknown as ReturnType<typeof hooks.useCreateNutritionLog>);
-  vi.mocked(hooks.useDeleteNutritionLog).mockReturnValue({
-    mutate: mockDelete,
-  } as unknown as ReturnType<typeof hooks.useDeleteNutritionLog>);
+
+const mutation = (mutate: typeof mockCreate) =>
+  ({ mutate, reset: vi.fn(), isPending: false, error: null }) as never;
+
+beforeEach(() => {
+  mockLogsHook(mockLogs);
+  vi.mocked(hooks.useCreateNutritionLog).mockReturnValue(mutation(mockCreate));
+  vi.mocked(hooks.useUpdateNutritionLog).mockReturnValue(mutation(mockUpdate));
+  vi.mocked(hooks.useDeleteNutritionLog).mockReturnValue(mutation(mockDelete));
+  vi.mocked(useUserProfile).mockReturnValue({
+    data: { weight: 80, preferences: { units: "kg" } },
+  } as unknown as ReturnType<typeof useUserProfile>);
 });
 
 afterEach(() => vi.clearAllMocks());
 
+const foodLog = () => screen.getByRole("region", { name: "Food log" });
+
 describe("NutritionPage", () => {
-  it("renders all entries", () => {
+  it("lists every entry with edit and delete", () => {
     render(<RouteComponent />);
-    expect(screen.getAllByRole("button", { name: /delete/i })).toHaveLength(3);
+    expect(
+      within(foodLog()).getAllByRole("button", { name: /^delete /i }),
+    ).toHaveLength(3);
+    expect(
+      within(foodLog()).getAllByRole("button", { name: /^edit /i }),
+    ).toHaveLength(3);
   });
 
-  it("groups two same-day entries under one date header showing their total", () => {
+  it("groups same-day entries under one day with its total", () => {
     render(<RouteComponent />);
-    // Jun 9: 500 + 300 = 800 — unique value that only appears as the header total
-    expect(screen.getByText("800 kcal")).toBeInTheDocument();
-    // Jun 8: 700 — appears in both the header total and the single entry
-    expect(screen.getAllByText("700 kcal")).toHaveLength(2);
+    // today: 500 + 300
+    expect(within(foodLog()).getByText("800")).toBeInTheDocument();
+    // "today", capitalised by CSS
+    expect(within(foodLog()).getByText(/^today$/i)).toBeInTheDocument();
   });
 
-  it("shows label on an entry", () => {
+  it("shows an entry's label and category", () => {
     render(<RouteComponent />);
-    expect(screen.getByText("Lunch")).toBeInTheDocument();
+    expect(within(foodLog()).getByText("Lunch")).toBeInTheDocument();
+    expect(within(foodLog()).getByText("meat")).toBeInTheDocument();
   });
 
-  it("shows a category badge on an entry", () => {
+  it("shows protein per kg of body weight", () => {
     render(<RouteComponent />);
-    expect(screen.getByText("meat")).toBeInTheDocument();
+    // (50 today + 50 yesterday) / 2 days = 50g a day, over 80kg
+    expect(screen.getByText(/0\.6\s*g\/kg/)).toBeInTheDocument();
   });
 
-  it("toggles the form when Log Nutrition is clicked", async () => {
+  it("logs food from the modal", async () => {
     const user = userEvent.setup();
     render(<RouteComponent />);
-    expect(screen.queryByLabelText(/calories/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /log food/i }));
 
-    await user.click(screen.getByRole("button", { name: /log nutrition/i }));
-    expect(screen.getByLabelText(/calories/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /cancel/i }));
-    expect(screen.queryByLabelText(/calories/i)).not.toBeInTheDocument();
-  });
-
-  it("submits the form with label, category, and calories", async () => {
-    const user = userEvent.setup();
-    render(<RouteComponent />);
-    await user.click(screen.getByRole("button", { name: /log nutrition/i }));
-
-    await user.type(
-      screen.getByPlaceholderText(/breakfast, lunch, snack/i),
-      "Dinner",
-    );
-    await user.selectOptions(screen.getByLabelText(/category/i), "fish");
-    await user.type(screen.getByLabelText(/calories/i), "900");
-
-    await user.click(screen.getByRole("button", { name: /save/i }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Dinner" }));
+    await user.click(within(dialog).getByRole("radio", { name: /fish/i }));
+    await user.type(within(dialog).getByLabelText("Calories"), "900");
+    await user.type(within(dialog).getByLabelText("Protein (g)"), "45");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         label: "Dinner",
         category: "fish",
         calories: 900,
+        protein: 45,
+        date: today,
       }),
       expect.any(Object),
     );
   });
 
-  it("calls delete with the correct entry id", async () => {
+  it("uses the macros as the total when calories are left empty", async () => {
     const user = userEvent.setup();
     render(<RouteComponent />);
-    const deleteButtons = screen.getAllByRole("button", { name: /delete/i });
-    await user.click(deleteButtons[0]);
-    expect(mockDelete).toHaveBeenCalledWith("1");
+    await user.click(screen.getByRole("button", { name: /log food/i }));
+
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Protein (g)"), "10");
+    await user.type(within(dialog).getByLabelText("Fat (g)"), "10");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    // 10g protein × 4 + 10g fat × 9
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ calories: 130 }),
+      expect.any(Object),
+    );
   });
 
-  it("shows a loading state", () => {
-    vi.mocked(hooks.useNutritionLogs).mockReturnValue({
-      data: undefined,
-      isLoading: true,
-    } as unknown as ReturnType<typeof hooks.useNutritionLogs>);
+  it("edits an entry", async () => {
+    const user = userEvent.setup();
     render(<RouteComponent />);
-    expect(screen.getByText(/loading/i)).toBeInTheDocument();
+    await user.click(
+      within(foodLog()).getByRole("button", { name: "Edit Lunch" }),
+    );
+
+    const dialog = screen.getByRole("dialog");
+    const calories = within(dialog).getByLabelText("Calories");
+    expect(calories).toHaveValue(300);
+    await user.clear(calories);
+    await user.type(calories, "350");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Save changes" }),
+    );
+
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "2", calories: 350, label: "Lunch" }),
+      expect.any(Object),
+    );
+  });
+
+  it("asks before deleting, then deletes the right entry", async () => {
+    const user = userEvent.setup();
+    render(<RouteComponent />);
+    await user.click(
+      within(foodLog()).getByRole("button", { name: "Delete Lunch" }),
+    );
+    expect(mockDelete).not.toHaveBeenCalled();
+
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(mockDelete).toHaveBeenCalledWith("2", expect.any(Object));
+  });
+
+  it("shows an empty state with nothing logged", () => {
+    mockLogsHook([]);
+    render(<RouteComponent />);
+    expect(screen.getByText(/no food logged yet/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /log food/i })).toBeInTheDocument();
+  });
+
+  it("shows loading placeholders", () => {
+    mockLogsHook(undefined, true);
+    render(<RouteComponent />);
+    expect(screen.getAllByLabelText("Loading").length).toBeGreaterThan(0);
   });
 });
